@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Khối Rubik 3D</title>
+<meta name="claude:search" content="Khối Rubik 3D tương tác, nhiều cỡ từ 2x2 đến 14x14, có thêm Rubik Gương (Mirror) và Void. Kéo chuột để xoay góc nhìn, bấm nút hoặc phím để xoay từng mặt, có xáo trộn và đặt lại. Giống Rubik’s Cube.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f3f1ec;--fg:#1d1d1f;--btn:#fff;--bd:#cfcac0;--acc:#2f6fed;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c20;--fg:#ececec;--btn:#2a2c33;--bd:#454852;--acc:#6f9bff}}
+:root[data-theme="dark"]{--bg:#1b1c20;--fg:#ececec;--btn:#2a2c33;--bd:#454852;--acc:#6f9bff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font-family:"Trebuchet MS",Verdana,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{padding:14px 16px 0;text-align:center;position:relative}
+#lg{position:absolute;top:10px;right:10px;height:32px;min-width:0;font-size:.8rem;padding:0 6px;background:var(--btn);color:var(--fg);border:1px solid var(--bd);border-radius:8px;font-family:inherit}
+h1{font-size:1.25rem;margin:0 0 2px}
+p{margin:0;font-size:.85rem;opacity:.7}
+#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+canvas{display:block;width:100%;height:100%}
+#bar{padding:8px 12px 14px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.row{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+button{font:inherit;font-size:.95rem;min-width:44px;height:40px;padding:0 12px;background:var(--btn);color:var(--fg);border:1px solid var(--bd);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button[data-k]::after{content:attr(data-k);margin-left:7px;font-size:.78rem;font-weight:bold;padding:2px 6px;border:1px solid var(--bd);border-radius:4px;opacity:.85}
+button.main[data-k]::after{border-color:rgba(255,255,255,.65)}
+@media (hover:none){button[data-k]::after{display:none}}
+@media (max-width:600px){button{height:46px;font-size:1rem;min-width:48px}.row{gap:8px}}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.main{background:var(--acc);border-color:var(--acc);color:#fff}
+#cnt{font-size:.85rem;opacity:.7}
+#tm{font-size:1.7rem;font-weight:bold;font-variant-numeric:tabular-nums}
+#tmsg{font-size:.85rem;opacity:.75}
+#rmsg{font-size:.9rem;font-weight:bold;text-align:center;padding:0 12px}
+#lg{z-index:30}
+body.onhome #bar,body.onhome header>*:not(#lg){visibility:hidden}
+body.onhome #stage{position:fixed;inset:0;z-index:1}
+#home{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;pointer-events:none;padding-top:env(safe-area-inset-top,0px)}
+#home[hidden]{display:none}
+.htop{text-align:center;padding:52px 16px 0}
+.htop h2{font-size:2.4rem;margin:0 0 6px;letter-spacing:.02em}
+.hmid{flex:1}
+.hbot{padding:12px 16px calc(22px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;align-items:center;pointer-events:auto}
+.hbot button.big{width:min(340px,100%);height:52px;font-size:1.05rem}
+#szl,#szl2{font-size:.85rem;opacity:.75}
+#sizes{gap:6px}
+#sizes button{min-width:48px;height:38px;padding:0 6px;font-size:.85rem}
+@media (max-height:720px){.hbot button.big{height:44px}.hbot{gap:7px}}
+#how{width:min(420px,100%);text-align:left;background:var(--btn);border:1px solid var(--bd);border-radius:10px;padding:10px 14px}
+#how p{margin:0 0 6px;font-size:.85rem;opacity:1}
+</style>
+</head>
+<body>
+<header><select id="lg" aria-label="Language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="es">Español</option><option value="fr">Français</option><option value="pt">Português</option><option value="zh">中文</option><option value="ja">日本語</option><option value="ko">한국어</option><option value="ru">Русский</option></select><h1>Khối Rubik <span class="nn">3×3</span></h1><p>Kéo vào nền để xoay góc nhìn. Kéo trực tiếp lên khối để xoay một hàng. Hoặc dùng các nút bên dưới.</p></header>
+<div id="stage"></div>
+<div id="bar">
+  <div class="row" style="align-items:baseline"><span id="tm">0:00.00</span><span id="tmsg">Bấm "Xáo trộn" rồi giải khối để bấm giờ</span></div>
+  <div class="row" id="moves"></div>
+  <div id="rmsg">Thi đấu 1v1: gửi link trang cho bạn, cả hai cùng mở trang rồi bấm "Thi đấu 1v1".</div>
+  <p>↻ xoay theo chiều kim đồng hồ, ↺ xoay ngược lại (nhìn thẳng vào mặt đó). Bàn phím: U D L R F B xoay mặt (giữ Shift để xoay ngược), phím mũi tên xoay góc nhìn, S xáo trộn, A tự động giải, Esc đặt lại.</p>
+  <div class="row"><button class="main" id="scr" data-k="S">Xáo trộn</button><button class="main" id="sol" data-k="A">Tự động giải</button><button class="main" id="vs">Thi đấu 1v1</button><button id="rst" data-k="Esc">Đặt lại</button><button id="hm" data-k="H">Trang chủ</button><span id="cnt">Số lần xoay: 0</span></div>
+</div>
+<div id="home">
+  <div class="htop"><h2>Rubik <span class="nn">3×3</span></h2><p>Xoay, bấm giờ và thi đấu cùng bạn bè.</p></div>
+  <div class="hmid"></div>
+  <div class="hbot">
+    <div id="szl">Chọn cỡ khối</div>
+    <div class="row" id="sizes"><button data-n="2">2×2</button><button data-n="3">3×3</button><button data-n="4">4×4</button><button data-n="5">5×5</button><button data-n="6">6×6</button><button data-n="7">7×7</button><button data-n="8">8×8</button><button data-n="9">9×9</button><button data-n="10">10×10</button><button data-n="11">11×11</button><button data-n="12">12×12</button><button data-n="13">13×13</button><button data-n="14">14×14</button></div>
+    <button class="big main" id="h1b">Chơi tự do</button>
+    <button class="big main" id="h2b">Thử thách bấm giờ</button>
+    <button class="big main" id="h3b">Thi đấu 1v1</button>
+    <button class="big" id="h4b">Cách chơi</button>
+    <div id="how" hidden>
+      <p>Kéo vào nền để xoay góc nhìn, kéo lên khối để xoay một hàng.</p>
+      <p>Thử thách: khối được xáo trộn, bạn đưa về như ban đầu. Đồng hồ chạy từ lần xoay đầu tiên.</p>
+      <p>Thi đấu: cả hai cùng mở trang (đã đăng nhập Claude), rồi bấm Thi đấu 1v1. Ai xong trước thì thắng.</p>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var stage=document.getElementById('stage');
+var renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+stage.appendChild(renderer.domElement);
+var scene=new THREE.Scene();
+var camera=new THREE.PerspectiveCamera(40,1,0.1,100);
+camera.position.set(0,0,10.5);
+scene.add(new THREE.AmbientLight(0xffffff,0.85));
+var dl=new THREE.DirectionalLight(0xffffff,0.5);dl.position.set(4,6,8);scene.add(dl);
+
+var cube=new THREE.Group();scene.add(cube);
+cube.quaternion.setFromEuler(new THREE.Euler(0.55,-0.7,0));
+// +x đỏ, -x cam, +y trắng, -y vàng, +z lục, -z lam
+var COL=[0xd62828,0xf77f00,0xf5f5f5,0xffd60a,0x2a9d3f,0x1d5bd6],BLK=0x111111;
+var cubies=[],N=3,H=1,kind='classic',VMAT=new THREE.MeshLambertMaterial({vertexColors:true});
+function keep(x,y,z){
+  var nz=(x!==0)+(y!==0)+(z!==0);
+  if(kind==='void')return nz>1;
+  if(kind==='skewb')return nz===1||nz===3;
+  if(kind==='dino')return nz===2;
+  if(kind==='redi')return nz>=2;
+  if(kind==='ivy')return nz===1||(nz===3&&x*y*z>0);
+  return Math.abs(x)===H||Math.abs(y)===H||Math.abs(z)===H;
+}
+function build(){
+  cubies.forEach(function(c){cube.remove(c);c.geometry.dispose()});cubies=[];
+  var geo=new THREE.BoxGeometry(0.94,0.94,0.94);
+  for(var xi=0;xi<N;xi++)for(var yi=0;yi<N;yi++)for(var zi=0;zi<N;zi++){var x=xi-H,y=yi-H,z=zi-H;
+    if(!keep(x,y,z))continue;
+    var p=[x,-x,y,-y,z,-z];
+    var mats=VMAT;
+    var g=geo;if(kind==='mirror'){var q=function(v){return(v===0?1.273:0.727)*0.97};g=new THREE.BoxGeometry(q(x),q(y),q(z))}
+    if(g===geo)g=geo.clone();
+    var cl=new Float32Array(72);
+    for(var f2=0;f2<6;f2++){var cc=new THREE.Color(p[f2]===H?(kind==='mirror'?0xc4c8d0:COL[f2]):BLK);for(var v2=0;v2<4;v2++){var o2=(f2*4+v2)*3;cl[o2]=cc.r;cl[o2+1]=cc.g;cl[o2+2]=cc.b}}
+    g.setAttribute('color',new THREE.BufferAttribute(cl,3));
+    var m=new THREE.Mesh(g,mats);m.position.set(x,y,z);cube.add(m);cubies.push(m);
+    if(kind==='ghost'){
+      var nzz=(x!==0)+(y!==0)+(z!==0),hh=nzz===3?0.36:(nzz===2?0.18:0.05);
+      for(var fi=0;fi<6;fi++){
+        if(p[fi]!==H)continue;
+        var an=Math.floor(fi/2),sg=fi%2?-1:1,dm=[0.8,0.8,0.8];dm[an]=hh;
+        var tl=new THREE.Mesh(new THREE.BoxGeometry(dm[0],dm[1],dm[2]),new THREE.MeshLambertMaterial({color:COL[fi]}));
+        tl.position['xyz'.charAt(an)]=sg*(0.47+hh/2);m.add(tl);
+      }
+    }
+  }
+}
+build();
+
+var tstate='idle',t0=0,best=null,tm=document.getElementById('tm'),tmsg=document.getElementById('tmsg');
+function fmt(ms){var s=ms/1000,m=Math.floor(s/60);s=s-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2)}
+function tick(){if(tstate==='run'){tm.textContent=fmt(performance.now()-t0);requestAnimationFrame(tick)}}
+function tReset(msg){tstate='idle';tm.textContent='0:00.00';tmsg.textContent=msg||''}
+function tStart(){tstate='run';t0=performance.now()-260;tmsg.textContent='Đang bấm giờ...';tick()}
+function tStop(ok){
+  var t=performance.now()-t0;
+  if(ok){tstate='done';tm.textContent=fmt(t);if(race&&race.phase==='go')raceDone(t);var nb=best===null||t<best;if(nb)best=t;tmsg.textContent='Hoàn thành! '+(nb?'Kỷ lục mới.':'Kỷ lục: '+fmt(best))}
+  else{tReset('Không tính giờ vì đã dùng tự động giải')}
+}
+var history=[],solving=false,queue=[],busy=false,count=0,fast=false,cnt=document.getElementById('cnt');
+var DEF={U:['y',1,-1],D:['y',-1,1],R:['x',1,-1],L:['x',-1,1],F:['z',1,-1],B:['z',-1,1]};
+var VIEW={U:[0,1,0],D:[0,-1,0],L:[-1,0,0],R:[1,0,0],F:[0,0,1],B:[0,0,-1]};
+function turn(name,prime,isScr){
+  if(solving||rLock||cornerKind())return;
+  var v=new THREE.Vector3().fromArray(VIEW[name]).applyQuaternion(cube.quaternion.clone().invert());
+  var a='x',best=Math.abs(v.x);
+  if(Math.abs(v.y)>best){a='y';best=Math.abs(v.y)}
+  if(Math.abs(v.z)>best){a='z'}
+  var s=v[a]>0?1:-1;
+  queue.push({a:a,l:s*H,d:prime?s:-s,scr:isScr});run();
+}
+function run(){
+  if(busy||!queue.length)return;
+  var m=queue.shift();busy=true;
+  var pivot=new THREE.Group();cube.add(pivot);
+  var cv=m.v?new THREE.Vector3(m.v[0],m.v[1],m.v[2]).normalize():null;
+  var sel=cubies.filter(cv?function(c){return c.position.x*m.v[0]+c.position.y*m.v[1]+c.position.z*m.v[2]>m.th}:function(c){return Math.abs(c.position[m.a]-m.l)<0.01});
+  sel.forEach(function(c){pivot.attach(c)});
+  var dur=fast?(N>6?50:90):260,t0=performance.now();
+  (function step(now){
+    var k=Math.min((now-t0)/dur,1),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    if(cv)pivot.quaternion.setFromAxisAngle(cv,m.d*2*Math.PI/3*e);else pivot.rotation[m.a]=m.d*Math.PI/2*e;
+    if(k<1){requestAnimationFrame(step)}else{
+      pivot.updateMatrixWorld(true);
+      sel.forEach(function(c){cube.attach(c);c.position.set(sn(c.position.x),sn(c.position.y),sn(c.position.z))});
+      cube.remove(pivot);busy=false;
+      if(m.solve){history.pop()}else if(m.v){var lh=history[history.length-1];if(lh&&lh.a===m.a){var sm=lh.d+m.d;if(sm===0)history.pop();else lh.d=-sm/2}else history.push({a:m.a,v:m.v,th:m.th,l:0,d:m.d})}else{var j=history.length-1;while(j>=0&&history[j].a===m.a&&!(history[j].l===m.l&&history[j].d===-m.d))j--;if(j>=0&&history[j].a===m.a)history.splice(j,1);else history.push({a:m.a,l:m.l,d:m.d})}
+      if(!fast){count++;cnt.textContent='Số lần xoay: '+count}
+      if(m.scr){if(!queue.length){if(race)raceScrambled();else{tstate='ready';tm.textContent='0:00.00';tmsg.textContent='Sẵn sàng! Xoay mặt đầu tiên là bắt đầu tính giờ.'}}}
+      else if(!m.solve){if(race&&race.phase==='go')rp({moves:count});if(tstate==='ready')tStart();if(tstate==='run'&&!history.length)tStop(true)}
+      if(solving&&!queue.length){solving=false;count=0;cnt.textContent='Đã giải xong!'}
+      run();
+    }
+  })(t0);
+}
+var mv=document.getElementById('moves');
+var NAMES={U:'Trên',D:'Dưới',L:'Trái',R:'Phải',F:'Trước',B:'Sau'};
+Object.keys(DEF).forEach(function(n){
+  [false,true].forEach(function(p){
+    var b=document.createElement('button');b.textContent=NAMES[n]+(p?' ↺':' ↻');
+    b.setAttribute('aria-label','Xoay mặt '+NAMES[n].toLowerCase()+(p?' ngược chiều kim đồng hồ':' theo chiều kim đồng hồ'));
+    b.setAttribute('data-k',(p?'Shift+':'')+n);b.onclick=function(){turn(n,p)};mv.appendChild(b);
+  });
+});
+window.addEventListener('keydown',function(e){
+  if(homeOpen||e.ctrlKey||e.metaKey||e.altKey)return;
+  var k=e.key.toUpperCase(),AR={ARROWLEFT:[0,-1],ARROWRIGHT:[0,1],ARROWUP:[-1,0],ARROWDOWN:[1,0]};
+  if(AR[k]){e.preventDefault();cube.quaternion.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(AR[k][0]*0.12,AR[k][1]*0.12,0)));return}
+  if(e.repeat)return;
+  if(DEF[k])turn(k,e.shiftKey);
+  else if(k==='S')document.getElementById('scr').click();
+  else if(k==='A')document.getElementById('sol').click();
+  else if(k==='H')openHome();
+  else if(k==='ESCAPE')document.getElementById('rst').click();
+});
+document.getElementById('scr').onclick=function(){
+  if(solving||(race&&race.phase!=='over'))return;race=null;var keys=Object.keys(DEF);fast=true;tReset('Đang xáo trộn...');
+  pushScramble(Math.random);
+  run();
+};
+document.getElementById('sol').onclick=function(){
+  if(solving||busy||queue.length||(race&&race.phase!=='over'))return;
+  if(!history.length){cnt.textContent='Khối đang ở trạng thái đã giải';return}
+  if(tstate==='run')tStop(false);
+  solving=true;fast=true;
+  history.slice().reverse().forEach(function(h){queue.push({a:h.a,l:h.l,v:h.v,th:h.th,d:-h.d,solve:true})});
+  run();
+};
+// kết thúc xáo trộn: nhả chế độ nhanh khi hàng đợi cạn
+setInterval(function(){if(fast&&!busy&&!queue.length){fast=false}},200);
+document.getElementById('rst').onclick=function(){
+  queue=[];history=[];solving=false;tReset('');race=null;rLock=false;rp({race:null,st:null,ready:null,finish:null,moves:0});rmsg.textContent='';if(!busy){build();count=0;cnt.textContent='Số lần xoay: 0'}
+  else setTimeout(function(){build();history=[];count=0;cnt.textContent='Số lần xoay: 0'},350);
+};
+
+// ---- thi đấu 1v1 (phòng trực tiếp) ----
+var room=null,race=null,rLock=false,lastId='',myFinish=null,rmsg=document.getElementById('rmsg'),vs=document.getElementById('vs');
+function rp(o){if(room)room.presence(o).catch(function(){})}
+function opp(){if(!room)return null;return room.peers().filter(function(p){return !p.isMe&&p.kind==='viewer'})[0]||null}
+function rng(s){return function(){s|=0;s=s+0x6D2B79F5|0;var t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function rStart(id,seed,n,k){
+  if(busy){setTimeout(function(){rStart(id,seed,n,k)},300);return}
+  k=k||'classic';
+  if(k!==kind||(n&&n!==N)){kind=k;setN(k==='classic'?((n>=2&&n<=14)?n:N):3)}
+  lastId=id;race={id:id,seed:seed,phase:'scrambling'};rLock=true;myFinish=null;count=0;solving=false;
+  queue=[];history=[];build();cube.quaternion.setFromEuler(new THREE.Euler(0.55,-0.7,0));
+  tReset('');rmsg.textContent='Đang xáo trộn khối giống nhau cho cả hai...';
+  rp({race:id,seed:seed,n:N,k:kind,st:'scrambling',ready:null,moves:0,finish:null});
+  fast=true;pushScramble(rng(seed));
+  run();
+}
+function raceScrambled(){race.phase='wait';rp({ready:race.id,st:'wait'});rmsg.textContent='Đang chờ đối thủ sẵn sàng...';chk()}
+function chk(){
+  if(!race||race.phase!=='wait')return;
+  var o=opp();if(!o||o.presence.ready!==race.id)return;
+  race.phase='count';rp({st:'count'});var n=3;rmsg.textContent='Chuẩn bị!';
+  (function c(){
+    if(!race||race.phase!=='count')return;
+    if(n>0){tm.textContent=String(n);n--;setTimeout(c,1000)}
+    else{race.phase='go';rp({st:'go'});rLock=false;tstate='run';t0=performance.now();tmsg.textContent='Đua!';rmsg.textContent='Giải thật nhanh!';tick()}
+  })();
+}
+function raceDone(t){race.phase='over';myFinish=t;rp({finish:Math.round(t),st:'over'});showRes()}
+function showRes(){
+  if(!race)return;
+  var o=opp(),of=(o&&o.presence.race===race.id&&typeof o.presence.finish==='number')?o.presence.finish:null;
+  if(myFinish===null){
+    if(of!==null)rmsg.textContent='Đối thủ đã xong trước ('+fmt(of)+'). Cố lên!';
+    else if(o&&race.phase==='go'&&o.presence.race===race.id)rmsg.textContent='Đối thủ đã xoay '+(o.presence.moves||0)+' lần';
+    return;
+  }
+  if(of===null){rmsg.textContent='Bạn xong rồi! Đang chờ đối thủ...';return}
+  rmsg.textContent=myFinish<=of?'Bạn thắng! ('+fmt(myFinish)+' so với '+fmt(of)+')':'Bạn thua ('+fmt(myFinish)+' so với '+fmt(of)+')';
+}
+function onP(){
+  var o=opp(),p=o&&o.presence;
+  if(p&&typeof p.race==='string'&&p.race>lastId&&(p.st==='scrambling'||p.st==='wait')&&typeof p.seed==='number')rStart(p.race,p.seed,p.n,p.k);
+  chk();showRes();
+}
+vs.onclick=function(){
+  if(!room){rmsg.textContent='Không kết nối được phòng thi đấu. Hãy mở trang bằng tài khoản Claude.';return}
+  if(!opp()){rmsg.textContent='Chưa có đối thủ. Gửi link trang này cho bạn, cả hai cùng mở trang rồi bấm lại.';return}
+  if((race&&race.phase!=='over')||solving)return;
+  rStart(Date.now().toString(36)+Math.random().toString(36).slice(2,5),Math.floor(Math.random()*1e9),N,kind);
+};
+if(window.claude&&window.claude.use)window.claude.use('room').then(function(r){if(r){room=r;room.onPeers(onP)}}).catch(function(){});
+
+// ---- hai ngôn ngữ: Tiếng Việt / English ----
+var FACE={'Trên':'Top','Dưới':'Bottom','Trái':'Left','Phải':'Right','Trước':'Front','Sau':'Back'};
+var D={'Khối Rubik 3×3':'Rubik’s Cube 3×3','Khối Rubik 3D':'Rubik’s Cube 3D',
+'Kéo vào nền để xoay góc nhìn. Kéo trực tiếp lên khối để xoay một hàng. Hoặc dùng các nút bên dưới.':'Drag the background to rotate your view. Drag directly on the cube to turn a row. Or use the buttons below.',
+'Bấm "Xáo trộn" rồi giải khối để bấm giờ':'Press "Scramble", then solve the cube to start timing',
+'↻ xoay theo chiều kim đồng hồ, ↺ xoay ngược lại (nhìn thẳng vào mặt đó). Bàn phím: U D L R F B xoay mặt (giữ Shift để xoay ngược), phím mũi tên xoay góc nhìn, S xáo trộn, A tự động giải, Esc đặt lại.':'↻ clockwise, ↺ counter-clockwise (looking straight at that face). Keyboard: U D L R F B turn faces (hold Shift to reverse), arrow keys rotate the view, S scramble, A auto-solve, Esc reset.',
+'Thi đấu 1v1: gửi link trang cho bạn, cả hai cùng mở trang rồi bấm "Thi đấu 1v1".':'Online 1v1: send this page link to a friend, both open it, then press "Online 1v1".',
+'Xoay, bấm giờ và thi đấu cùng bạn bè.':'Twist, time yourself and race your friends.','Chơi tự do':'Free play','Thử thách bấm giờ':'Timed challenge','Cách chơi':'How to play','Trang chủ':'Home',
+'Kéo vào nền để xoay góc nhìn, kéo lên khối để xoay một hàng.':'Drag the background to rotate the view, drag on the cube to turn a row.',
+'Thử thách: khối được xáo trộn, bạn đưa về như ban đầu. Đồng hồ chạy từ lần xoay đầu tiên.':'Challenge: the cube is scrambled and you restore it. The timer starts on your first turn.',
+'Thi đấu: cả hai cùng mở trang (đã đăng nhập Claude), rồi bấm Thi đấu 1v1. Ai xong trước thì thắng.':'Race: both players open this page (signed in to Claude), then press Online 1v1. First to finish wins.',
+'Chọn cỡ khối':'Choose cube size','Loại này xoay bằng cách kéo trực tiếp lên khối: kéo một mảnh quanh góc gần nhất.':'This puzzle turns by dragging directly on the cube: drag a piece around its nearest corner.','Loại khối':'Cube type','Cổ điển':'Classic','Gương':'Mirror','Khối Rubik ':'Rubik’s Cube ',
+'Xáo trộn':'Scramble','Tự động giải':'Auto-solve','Thi đấu 1v1':'Online 1v1','Đặt lại':'Reset',
+'Đang bấm giờ...':'Timing...','Hoàn thành! Kỷ lục mới.':'Done! New best.',
+'Không tính giờ vì đã dùng tự động giải':'Not timed: auto-solve was used',
+'Sẵn sàng! Xoay mặt đầu tiên là bắt đầu tính giờ.':'Ready! Your first turn starts the timer.',
+'Đang xáo trộn...':'Scrambling...','Đã giải xong!':'Solved!','Khối đang ở trạng thái đã giải':'The cube is already solved','Đua!':'Go!',
+'Đang xáo trộn khối giống nhau cho cả hai...':'Scrambling the same cube for both players...',
+'Đang chờ đối thủ sẵn sàng...':'Waiting for your opponent to be ready...','Chuẩn bị!':'Get ready!','Giải thật nhanh!':'Solve it fast!',
+'Bạn xong rồi! Đang chờ đối thủ...':'You finished! Waiting for your opponent...',
+'Không kết nối được phòng thi đấu. Hãy mở trang bằng tài khoản Claude.':'Could not connect to the match room. Open this page signed in to Claude.',
+'Chưa có đối thủ. Gửi link trang này cho bạn, cả hai cùng mở trang rồi bấm lại.':'No opponent yet. Send this page link to a friend, both open it, then press the button again.'};
+var RX=[[/^(Trên|Dưới|Trái|Phải|Trước|Sau) (↻|↺)$/,function(m,a,b){return FACE[a]+' '+b}],
+[/^Số lần xoay: (\d+)$/,'Moves: $1'],[/^Hoàn thành! Kỷ lục: (.+)$/,'Done! Best: $1'],
+[/^Đối thủ đã xong trước \((.+)\)\. Cố lên!$/,'Opponent finished first ($1). Keep going!'],
+[/^Đối thủ đã xoay (\d+) lần$/,'Opponent has made $1 moves'],
+[/^Bạn thắng! \((.+) so với (.+)\)$/,'You win! ($1 vs $2)'],[/^Bạn thua \((.+) so với (.+)\)$/,'You lose ($1 vs $2)']];
+function tr0(s){if(D.hasOwnProperty(s))return D[s];for(var i=0;i<RX.length;i++)if(RX[i][0].test(s))return s.replace(RX[i][0],RX[i][1]);return s}
+var KEYS=['Rubik’s Cube ','Scramble','Auto-solve','Online 1v1','Reset','Home','Free play','Timed challenge','How to play','Choose cube size','Twist, time yourself and race your friends.','Press "Scramble", then solve the cube to start timing','Timing...','Done! New best.','Ready! Your first turn starts the timer.','Scrambling...','Solved!','Go!','Get ready!','Solve it fast!','Not timed: auto-solve was used','Moves: ','Done! Best: ','You win! ','You lose ','Top','Bottom','Left','Right','Front','Back','Waiting for your opponent to be ready...','You finished! Waiting for your opponent...'];
+var PACKS={
+es:['Cubo de Rubik ','Mezclar','Resolver solo','1v1 en línea','Reiniciar','Inicio','Juego libre','Reto cronometrado','Cómo jugar','Elige el tamaño del cubo','Gira, cronómetrate y compite con tus amigos.','Pulsa "Mezclar" y resuelve el cubo para iniciar el tiempo','Cronometrando...','¡Hecho! Nuevo récord.','¡Listo! Tu primer giro inicia el cronómetro.','Mezclando...','¡Resuelto!','¡Ya!','¡Prepárate!','¡Resuélvelo rápido!','Sin tiempo: se usó la resolución automática','Movimientos: ','¡Hecho! Mejor: ','¡Ganaste! ','Perdiste ','Arriba','Abajo','Izquierda','Derecha','Frente','Atrás','Esperando a que tu rival esté listo...','¡Terminaste! Esperando a tu rival...'],
+fr:['Rubik’s Cube ','Mélanger','Résolution auto','1v1 en ligne','Réinitialiser','Accueil','Jeu libre','Défi chronométré','Comment jouer','Choisis la taille du cube','Tourne, chronomètre-toi et défie tes amis.','Appuie sur « Mélanger », puis résous le cube pour lancer le chrono','Chrono en cours...','Terminé ! Nouveau record.','Prêt ! Ton premier mouvement lance le chrono.','Mélange en cours...','Résolu !','Partez !','Préparez-vous !','Résous-le vite !','Non chronométré : résolution auto utilisée','Mouvements : ','Terminé ! Meilleur : ','Tu gagnes ! ','Tu perds ','Haut','Bas','Gauche','Droite','Avant','Arrière','En attente de ton adversaire...','Terminé ! En attente de ton adversaire...'],
+pt:['Cubo de Rubik ','Embaralhar','Resolver sozinho','1v1 online','Reiniciar','Início','Jogo livre','Desafio cronometrado','Como jogar','Escolha o tamanho do cubo','Gire, cronometre e dispute com seus amigos.','Toque em "Embaralhar" e resolva o cubo para iniciar o tempo','Cronometrando...','Concluído! Novo recorde.','Pronto! Sua primeira jogada inicia o cronômetro.','Embaralhando...','Resolvido!','Já!','Prepare-se!','Resolva rápido!','Sem tempo: resolução automática usada','Movimentos: ','Concluído! Melhor: ','Você venceu! ','Você perdeu ','Cima','Baixo','Esquerda','Direita','Frente','Trás','Aguardando o adversário ficar pronto...','Você terminou! Aguardando o adversário...'],
+zh:['魔方 ','打乱','自动还原','在线 1v1','重置','主页','自由练习','计时挑战','玩法','选择魔方阶数','转动、计时，和朋友一较高下。','点击“打乱”，然后还原魔方开始计时','计时中...','完成！新纪录。','准备好了！第一次转动开始计时。','打乱中...','已还原！','开始！','准备！','快速还原！','未计时：使用了自动还原','步数：','完成！最佳：','你赢了！','你输了 ','上','下','左','右','前','后','等待对手准备...','你完成了！等待对手...'],
+ja:['ルービックキューブ ','シャッフル','自動で解く','オンライン1v1','リセット','ホーム','フリープレイ','タイムチャレンジ','遊び方','キューブのサイズを選択','回して、タイムを計って、友達と競おう。','「シャッフル」を押して、揃えるとタイム計測が始まります','計測中...','完成！ベスト更新。','準備OK！最初の一手でタイマー開始。','シャッフル中...','完成！','スタート！','用意！','急いで揃えよう！','計測なし：自動解答を使用しました','手数：','完成！ベスト：','あなたの勝ち！','あなたの負け ','上','下','左','右','前','後','相手の準備を待っています...','完成！相手を待っています...'],
+ko:['루빅스 큐브 ','섞기','자동 풀기','온라인 1v1','초기화','홈','자유 플레이','타임 챌린지','플레이 방법','큐브 크기 선택','돌리고, 기록 재고, 친구와 겨뤄 보세요.','"섞기"를 누르고 큐브를 맞추면 시간이 측정됩니다','측정 중...','완료! 신기록.','준비 완료! 첫 회전부터 타이머가 시작됩니다.','섞는 중...','완성!','시작!','준비!','빨리 맞추세요!','기록 없음: 자동 풀기를 사용했습니다','회전 수: ','완료! 최고 기록: ','당신이 이겼습니다! ','당신이 졌습니다 ','위','아래','왼쪽','오른쪽','앞','뒤','상대가 준비하기를 기다리는 중...','완료! 상대를 기다리는 중...'],
+ru:['Кубик Рубика ','Перемешать','Авто-сборка','Онлайн 1v1','Сброс','Главная','Свободная игра','Игра на время','Как играть','Выберите размер кубика','Крутите, засекайте время и соревнуйтесь с друзьями.','Нажмите «Перемешать» и соберите кубик, чтобы запустить таймер','Идёт отсчёт...','Готово! Новый рекорд.','Готово! Первый поворот запускает таймер.','Перемешивание...','Собрано!','Старт!','Приготовьтесь!','Собирайте быстрее!','Без времени: использована авто-сборка','Ходов: ','Готово! Лучшее: ','Вы победили! ','Вы проиграли ','Верх','Низ','Лево','Право','Перед','Зад','Ожидание готовности соперника...','Вы закончили! Ожидание соперника...']};
+var PK={},PRE=['Moves: ','Done! Best: ','You win! ','You lose '];
+Object.keys(PACKS).forEach(function(l){PK[l]={};KEYS.forEach(function(k,i){PK[l][k]=PACKS[l][i]})});
+function tr(s){
+  var en=tr0(s);
+  if(lang==='en'||lang==='vi')return en;
+  var P=PK[lang];if(!P)return en;
+  if(P.hasOwnProperty(en))return P[en];
+  var m=en.match(/^(Top|Bottom|Left|Right|Front|Back) (↻|↺)$/);
+  if(m&&P[m[1]])return P[m[1]]+' '+m[2];
+  for(var i=0;i<PRE.length;i++)if(en.indexOf(PRE[i])===0&&P[PRE[i]])return P[PRE[i]]+en.slice(PRE[i].length);
+  return en;
+}
+var SUP=['vi','en','es','fr','pt','zh','ja','ko','ru'],nl=(navigator.language||'vi').slice(0,2).toLowerCase();
+var lang=SUP.indexOf(nl)>=0?nl:'en',vis=new WeakMap(),lg=document.getElementById('lg');
+function setNode(n){var v=vis.get(n);if(v===undefined){v=n.nodeValue;vis.set(n,v)}var w=lang==='vi'?v:tr(v);if(n.nodeValue!==w)n.nodeValue=w}
+function walkT(n){if(n.nodeType===3)setNode(n);else if(n.nodeType===1&&n.tagName!=='SCRIPT'&&n.tagName!=='STYLE'){for(var c=n.firstChild;c;c=c.nextSibling)walkT(c)}}
+function applyLang(){
+  document.documentElement.lang=lang;document.title=lang==='vi'?'Khối Rubik 3D':(PK[lang]?PK[lang][KEYS[0]].trim()+' 3D':'Rubik’s Cube 3D');
+  lg.value=lang;
+  walkT(document.body);
+}
+lg.onchange=function(){lang=lg.value;applyLang()};
+new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(walkT)})}).observe(document.body,{childList:true,subtree:true});
+applyLang();
+
+function sn(v){var o=N%2?0:.5;return Math.round(v-o)+o}
+function cornerKind(){return kind==='skewb'||kind==='dino'||kind==='redi'||kind==='ivy'}
+function CV(){var a=[];[1,-1].forEach(function(x){[1,-1].forEach(function(y){[1,-1].forEach(function(z){if(kind!=='ivy'||x*y*z>0)a.push([x,y,z])})})});return a}
+function CT(){return(kind==='skewb'||kind==='ivy')?0.5:1.5}
+function cornerMove(p,t){
+  var v,s=function(q){return q<0?-1:1};
+  if(kind==='ivy'){var bd=-9;CV().forEach(function(c){var dd=c[0]*p.x+c[1]*p.y+c[2]*p.z;if(dd>bd){bd=dd;v=c}})}
+  else v=[s(p.x),s(p.y),s(p.z)];
+  var d=new THREE.Vector3().crossVectors(new THREE.Vector3(v[0],v[1],v[2]),p).dot(t)>=0?1:-1;
+  queue.push({a:'c'+v.join(','),v:v,th:CT(),l:0,d:d});run();
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+function pushScramble(r){
+  if(cornerKind()){var vs=CV();for(var q=0;q<18;q++){var v=vs[Math.floor(r()*vs.length)];queue.push({a:'c'+v.join(','),v:v,th:CT(),l:0,d:r()<.5?1:-1,scr:true})}return}
+  var ax=['x','y','z'],n=Math.min(Math.round(N*N*1.8+6),80);for(var i=0;i<n;i++)queue.push({a:ax[Math.floor(r()*3)],l:Math.floor(r()*N)-H,d:r()<.5?1:-1,scr:true})}
+function setN(n){
+  if(busy){setTimeout(function(){setN(n)},300);return}
+  N=n;H=(n-1)/2;zm=1;cube.scale.setScalar(kind==='mirror'?1.1:3/n);
+  [].forEach.call(document.querySelectorAll('.nn'),function(e){e.textContent=kind==='classic'?n+'×'+n:({mirror:'Gương',void:'Void',skewb:'Skewb',dino:'Dino',redi:'Redi',ivy:'Ivy',ghost:'Ghost'})[kind]});
+  document.getElementById('moves').style.display=cornerKind()?'none':'';
+  rmsg.textContent=cornerKind()?'Loại này xoay bằng cách kéo trực tiếp lên khối: kéo một mảnh quanh góc gần nhất.':'Thi đấu 1v1: gửi link trang cho bạn, cả hai cùng mở trang rồi bấm "Thi đấu 1v1".';
+  [].forEach.call(document.querySelectorAll('#sizes button'),function(b){b.classList.toggle('main',kind==='classic'&&+b.getAttribute('data-n')===n)});
+  [].forEach.call(document.querySelectorAll('#kinds button'),function(b){b.classList.toggle('main',b.getAttribute('data-t')===kind)});
+  queue=[];history=[];solving=false;count=0;tReset('');build();
+}
+[].forEach.call(document.querySelectorAll('#sizes button'),function(b){b.onclick=function(){kind='classic';setN(+b.getAttribute('data-n'))}});
+[].forEach.call(document.querySelectorAll('#kinds button'),function(b){b.onclick=function(){kind=b.getAttribute('data-t');setN(kind==='classic'?N:3)}});
+var homeOpen=true,homeEl=document.getElementById('home'),how=document.getElementById('how');
+document.body.classList.add('onhome');cube.position.y=2.3;
+function closeHome(){cube.position.y=0;homeOpen=false;homeEl.hidden=true;document.body.classList.remove('onhome');resize()}
+function openHome(){cube.position.y=2.3;document.getElementById('rst').click();homeOpen=true;homeEl.hidden=false;how.hidden=true;document.body.classList.add('onhome');resize()}
+document.getElementById('h1b').onclick=closeHome;
+document.getElementById('h2b').onclick=function(){closeHome();document.getElementById('scr').click()};
+document.getElementById('h3b').onclick=function(){closeHome();vs.click()};
+document.getElementById('h4b').onclick=function(){how.hidden=!how.hidden};
+document.getElementById('hm').onclick=openHome;
+setN(3);
+var zm=1,pts={},pd=0;
+function pdist(){var k=Object.keys(pts);return Math.hypot(pts[k[0]][0]-pts[k[1]][0],pts[k[0]][1]-pts[k[1]][1])}
+stage.addEventListener('wheel',function(e){e.preventDefault();zm=Math.min(2.5,Math.max(.35,zm*(e.deltaY>0?1.1:.9)));resize()},{passive:false});
+var ray=new THREE.Raycaster(),grab=null,turned=false,sx=0,sy=0;
+function pick(e){
+  if(busy)return null;
+  var r=renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height*2-1)),camera);
+  cube.updateMatrixWorld(true);
+  var h=ray.intersectObjects(cubies)[0];if(!h||!h.face)return null;
+  var n=h.face.normal.clone().transformDirection(h.object.matrixWorld).applyQuaternion(cube.quaternion.clone().invert());
+  var ax=['x','y','z'],k=0;
+  if(Math.abs(n.y)>Math.abs(n[ax[k]]))k=1;
+  if(Math.abs(n.z)>Math.abs(n[ax[k]]))k=2;
+  var nv=new THREE.Vector3();nv[ax[k]]=n[ax[k]]>0?1:-1;
+  return {n:nv,p:h.object.position.clone(),pt:cube.worldToLocal(h.point.clone())};
+}
+function dragTurn(g,dx,dy){
+  if(cornerKind()){
+    var tv=new THREE.Vector3();
+    [[1,0,0],[0,1,0],[0,0,1]].forEach(function(u){var uv=new THREE.Vector3().fromArray(u);if(Math.abs(uv.dot(g.n))>0.5)return;var w=uv.clone().applyQuaternion(cube.quaternion);tv.addScaledVector(uv,w.x*dx-w.y*dy)});
+    cornerMove(g.pt,tv);return;
+  }
+  var ax=['x','y','z'],best=null,bd=0;
+  [[1,0,0],[0,1,0],[0,0,1]].forEach(function(u){
+    var t=new THREE.Vector3().fromArray(u);
+    if(Math.abs(t.dot(g.n))>0.5)return;
+    var w=t.clone().applyQuaternion(cube.quaternion),d=w.x*dx-w.y*dy;
+    if(Math.abs(d)>Math.abs(bd)){bd=d;best=t.multiplyScalar(d>0?1:-1)}
+  });
+  if(!best)return;
+  var r=new THREE.Vector3().crossVectors(g.n,best),k=0;
+  if(Math.abs(r.y)>Math.abs(r[ax[k]]))k=1;
+  if(Math.abs(r.z)>Math.abs(r[ax[k]]))k=2;
+  var a=ax[k];queue.push({a:a,l:g.p[a],d:r[a]>0?1:-1});run();
+  if(navigator.vibrate)navigator.vibrate(15);
+}
+var drag=false,lx=0,ly=0;
+stage.addEventListener('pointerdown',function(e){pts[e.pointerId]=[e.clientX,e.clientY];if(Object.keys(pts).length===2){pd=pdist();grab=null;turned=true}drag=true;lx=e.clientX;ly=e.clientY;sx=lx;sy=ly;if(Object.keys(pts).length<2){turned=false;grab=(solving||rLock||homeOpen)?null:pick(e)}stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointermove',function(e){
+  if(pts[e.pointerId])pts[e.pointerId]=[e.clientX,e.clientY];
+  if(Object.keys(pts).length===2){var nd=pdist();if(pd>0&&!homeOpen){zm=Math.min(2.5,Math.max(.35,zm*pd/nd));resize()}pd=nd;return}
+  if(!drag)return;
+  if(grab||turned){
+    if(grab&&Math.hypot(e.clientX-sx,e.clientY-sy)>16){var g=grab;grab=null;turned=true;dragTurn(g,e.clientX-sx,e.clientY-sy)}
+    return;
+  }
+  var dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+  var q=new THREE.Quaternion().setFromEuler(new THREE.Euler(dy*0.008,dx*0.008,0));
+  cube.quaternion.premultiply(q);
+});
+stage.addEventListener('pointerup',function(e){delete pts[e.pointerId];pd=0;drag=false;grab=null;turned=false});
+stage.addEventListener('pointercancel',function(e){delete pts[e.pointerId];pd=0;drag=false;grab=null;turned=false});
+
+function resize(){
+  var w=stage.clientWidth,h=stage.clientHeight;
+  renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.position.z=homeOpen?(w/h<0.8?28:17):(w/h<0.8?14:10.5)*zm;
+  cube.position.y=homeOpen?0.235*2*camera.position.z*Math.tan(0.349):0;camera.updateProjectionMatrix();
+}
+window.addEventListener('resize',resize);resize();
+var spinQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,0.006,0));
+(function loop(){if(homeOpen)cube.quaternion.premultiply(spinQ);renderer.render(scene,camera);requestAnimationFrame(loop)})();
+})();
+</script>
+</body>
+</html>
